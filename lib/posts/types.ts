@@ -55,6 +55,12 @@ export interface PostItem {
   franchiseName: string;
   franchiseColor: string;
   priority?: Priority;
+  /** WTS: on hold for a buyer. */
+  reserved?: boolean;
+  /** WTS: open to offers. */
+  negotiable?: boolean;
+  /** WTS: seller's note, first line shown in text posts. */
+  note?: string;
 }
 
 export interface PostOptions {

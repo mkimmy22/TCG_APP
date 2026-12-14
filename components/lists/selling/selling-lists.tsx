@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
-import { CameraIcon, EditIcon, PlusIcon, TagIcon, TrashIcon } from "@/components/ui/icons";
+import { CameraIcon, EditIcon, ImageIcon, PlusIcon, TagIcon, TrashIcon } from "@/components/ui/icons";
 import { buttonClass, inputClass, panelClass } from "@/components/ui/styles";
 import { AddFromCollection } from "./add-from-collection";
 import { SellingEntryEditor } from "./selling-entry-editor";
@@ -141,6 +141,7 @@ function SellingListCard({
 
   const active = entries.filter((e) => e.status !== "sold");
   const sold = entries.filter((e) => e.status === "sold");
+  const postable = active.filter((e) => e.status !== "draft").length;
   const askingTotal = active.reduce((n, e) => n + (e.askingPriceMyr ?? 0) * e.quantity, 0);
   const unpriced = active.filter((e) => e.askingPriceMyr === null).length;
   const soldTotal = sold.reduce((n, e) => n + (e.soldPriceMyr ?? 0) * e.quantity, 0);
@@ -175,13 +176,20 @@ function SellingListCard({
         >
           <TrashIcon size={18} />
         </button>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className={`${buttonClass("primary", "sm")} w-full sm:order-first sm:ml-auto sm:w-auto`}
-        >
-          <PlusIcon size={18} /> Add from collection
-        </button>
+        <div className="flex w-full gap-2 sm:order-first sm:ml-auto sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className={`${buttonClass(postable > 0 ? "secondary" : "primary", "sm")} flex-1 sm:flex-none`}
+          >
+            <PlusIcon size={18} /> Add from collection
+          </button>
+          {postable > 0 && (
+            <Link href={`/lists/sell/${list.id}/post`} className={`${buttonClass("primary", "sm")} flex-1 sm:flex-none`}>
+              <ImageIcon size={18} /> Create post
+            </Link>
+          )}
+        </div>
       </header>
 
       {active.length === 0 && sold.length === 0 ? (

@@ -6,7 +6,8 @@ import { PostImage } from "@/components/post-templates/post-image";
 import { buildPostItem } from "@/lib/posts/build";
 import { loadImages } from "@/lib/posts/images";
 import { capacity, paginate, postTotal, showsSampleMarket } from "@/lib/posts/layout";
-import { decodePostRequest, InvalidPostRequestError } from "@/lib/posts/payload";
+import { MAX_POST_BODY_BYTES, parseInlinePhotos } from "@/lib/posts/inline-photos";
+import { decodePostRequest, InvalidPostRequestError, MAX_POST_ITEMS } from "@/lib/posts/payload";
 import { KIND_LABEL, POST_SIZES, type PostItem } from "@/lib/posts/types";
 import { valuationKey } from "@/lib/user-data/valuation";
 import { toCardSlim } from "@/types/catalog";
@@ -46,7 +47,30 @@ function badRequest(message: string) {
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const encoded = url.searchParams.get("d");
+  return render(url.searchParams.get("d"), url.searchParams.get("page") ?? "0", url.searchParams.get("download") === "1", new Map());
+}
+
+/**
+ * POST { d, page, download?, photos?: { [itemIndex]: "data:image/jpeg;base64,…" } }
+ * Same as GET, plus the seller's own photo thumbnails (WTS), which exist
+ * only on their device. Photos are validated and replace catalog art.
+ */
+export async function POST(request: Request) {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > MAX_POST_BODY_BYTES) return badRequest("Request too large");
+  let body: { d?: unknown; page?: unknown; download?: unknown; photos?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return badRequest("Body must be JSON");
+  }
+  const encoded = typeof body.d === "string" ? body.d : null;
+  // Item count is checked again after decoding; MAX bounds the work here.
+  const photos = parseInlinePhotos(body.photos, MAX_POST_ITEMS);
+  return render(encoded, String(body.page ?? "0"), body.download === true, photos);
+}
+
+async function render(encoded: string | null, pageParam: string, download: boolean, photos: Map<number, string>) {
   if (!encoded || encoded.length > 8000) return badRequest("Missing or oversized post");
 
   let req;
@@ -59,18 +83,19 @@ export async function GET(request: Request) {
   const { options } = req;
 
   const resolved = new Map((await catalog.getVariants([...new Set(req.items.map((i) => i.variantId))])).map((r) => [r.variant.id, r]));
-  const known = req.items.filter((i) => resolved.has(i.variantId));
+  const known = req.items.map((item, index) => ({ item, index })).filter(({ item }) => resolved.has(item.variantId));
   const summaries = new Map(
-    (await market.getSummaries(known.map((i) => ({ variantId: i.variantId, condition: i.condition })))).map((s) => [
+    (await market.getSummaries(known.map(({ item }) => ({ variantId: item.variantId, condition: item.condition })))).map((s) => [
       valuationKey(s.variantId, s.condition),
       s,
     ]),
   );
 
-  const items: PostItem[] = known.map((i, idx) => {
+  const inline = new Map<string, string>();
+  const items: PostItem[] = known.map(({ item: i, index }) => {
     const hit = resolved.get(i.variantId)!;
-    return buildPostItem({
-      key: `${idx}`,
+    const built = buildPostItem({
+      key: `${index}`,
       card: toCardSlim(hit.card),
       language: hit.variant.language,
       variantLabel: hit.variant.label,
@@ -79,19 +104,33 @@ export async function GET(request: Request) {
       quantity: i.quantity,
       priceMyr: i.priceMyr,
     });
+    built.reserved = i.reserved;
+    built.negotiable = i.negotiable;
+    const photo = photos.get(index);
+    if (photo) {
+      // Seller photo replaces catalog art; a private key keeps it out of the URL fetcher.
+      built.imageUrl = `inline:${index}`;
+      inline.set(built.imageUrl, photo);
+    }
+    return built;
   });
 
   const pages = paginate(items, options.template, options.size);
-  const pageIndex = Number(url.searchParams.get("page") ?? "0");
+  const pageIndex = Number(pageParam);
   if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) return badRequest("Page out of range");
   const page = pages[pageIndex];
 
-  const [fonts, images] = await Promise.all([loadFonts(), loadImages([...page.heroes, ...page.items].map((i) => i.imageUrl))]);
+  const pageItems = [...page.heroes, ...page.items];
+  const [fonts, images] = await Promise.all([
+    loadFonts(),
+    loadImages(pageItems.map((i) => (i.imageUrl && !inline.has(i.imageUrl) ? i.imageUrl : null))),
+  ]);
+  for (const [key, uri] of inline) images.set(key, uri);
   const { width, height } = POST_SIZES[options.size];
   const fitCount = page.layout === "showcase" ? 0 : pages.length > 1 ? capacity(page.layout, options.size) : page.items.length;
 
   const headers: Record<string, string> = { "Cache-Control": "private, max-age=300" };
-  if (url.searchParams.get("download") === "1") {
+  if (download) {
     const suffix = pages.length > 1 ? `-${pageIndex + 1}of${pages.length}` : "";
     headers["Content-Disposition"] = `attachment; filename="kad-${KIND_LABEL[options.kind].toLowerCase()}-${options.size}${suffix}.png"`;
   }

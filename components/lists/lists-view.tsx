@@ -24,8 +24,16 @@ import { buttonClass, inputClass, panelClass } from "@/components/ui/styles";
 
 type Tab = "wtb" | "wts";
 
-export function ListsView() {
-  const [tab, setTab] = useState<Tab>("wtb");
+export function ListsView({ initialTab = "wtb" }: { initialTab?: Tab }) {
+  const [tab, setTabState] = useState<Tab>(initialTab);
+  function setTab(next: Tab) {
+    setTabState(next);
+    // Keep the tab in the URL so "back" from a post page lands on the same tab.
+    const url = new URL(window.location.href);
+    if (next === "wts") url.searchParams.set("tab", "wts");
+    else url.searchParams.delete("tab");
+    window.history.replaceState(window.history.state, "", url);
+  }
   return (
     <div className="flex flex-col gap-5">
       <div role="tablist" aria-label="List type" className="grid grid-cols-2 rounded-xl bg-surface-2 p-1 sm:w-80">

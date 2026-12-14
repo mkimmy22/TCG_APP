@@ -3,6 +3,7 @@ import { franchiseSummary, paginate, postTotal, showsSampleMarket } from "./layo
 import { decodePostRequest, encodePostRequest, InvalidPostRequestError, type PostRequest } from "./payload";
 import { generatePostText, priceLine } from "./text";
 import { sortByPriority } from "./build";
+import { parseInlinePhotos, validateInlinePhoto } from "./inline-photos";
 import type { PostItem, PostOptions } from "./types";
 
 function item(over: Partial<PostItem> = {}): PostItem {
@@ -145,6 +146,17 @@ describe("payload", () => {
     expect(decodePostRequest(encoded)).toEqual(req);
   });
 
+  it("round-trips WTS flags", () => {
+    const wts: PostRequest = {
+      options: { ...OPTS, kind: "wts" },
+      items: [
+        { variantId: "a", condition: "NM", quantity: 1, priceMyr: 10, reserved: true, negotiable: true },
+        { variantId: "b", condition: "LP", quantity: 2, priceMyr: null, negotiable: true },
+      ],
+    };
+    expect(decodePostRequest(encodePostRequest(wts))).toEqual(wts);
+  });
+
   it("rejects malformed input", () => {
     const bad = (wire: unknown) => Buffer.from(JSON.stringify(wire)).toString("base64url");
     expect(() => decodePostRequest("!!!")).toThrow(InvalidPostRequestError);
@@ -155,6 +167,42 @@ describe("payload", () => {
     expect(() =>
       decodePostRequest(bad({ k: "wtb", t: "grid", s: "square", p: "own", ti: "", c: "", i: [["v", "XX", 1, null]] })),
     ).toThrow(InvalidPostRequestError);
+  });
+});
+
+describe("WTS text", () => {
+  it("marks reserved and nego items and adds the seller note", () => {
+    const text = generatePostText(
+      [item({ reserved: true, negotiable: true, note: "Pack fresh, double sleeved\nMeet-up KL" })],
+      { ...OPTS, kind: "wts" },
+      "facebook",
+      NOW,
+    );
+    expect(text).toContain("WTS");
+    expect(text).toContain("Charizard ex (Reserved)");
+    expect(text).toContain("   RM500 nego");
+    expect(text).toContain("Pack fresh, double sleeved");
+    expect(text).not.toContain("Meet-up KL");
+    expect(text).toContain("Total: RM500");
+  });
+});
+
+describe("inline photos", () => {
+  const jpeg = (bytes: number) => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(bytes)]).toString("base64")}`;
+
+  it("accepts small JPEGs only, checking magic bytes", () => {
+    expect(validateInlinePhoto(jpeg(2000))).not.toBeNull();
+    expect(validateInlinePhoto(jpeg(400 * 1024))).toBeNull();
+    const png = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(2000)]).toString("base64")}`;
+    expect(validateInlinePhoto(png)).toBeNull();
+    expect(validateInlinePhoto("data:image/svg+xml;base64,PHN2Zz4=")).toBeNull();
+    expect(validateInlinePhoto("https://example.com/a.jpg")).toBeNull();
+  });
+
+  it("keys photos by item index and drops invalid ones", () => {
+    const photos = parseInlinePhotos({ "0": jpeg(2000), "1": "nope", "7": jpeg(2000), x: jpeg(2000) }, 3);
+    expect([...photos.keys()]).toEqual([0]);
+    expect(parseInlinePhotos(["a"], 3).size).toBe(0);
   });
 });
 

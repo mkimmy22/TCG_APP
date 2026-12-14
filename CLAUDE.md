@@ -13,7 +13,7 @@ Games: Pokémon, One Piece, Gundam, Digimon, Yu-Gi-Oh!, Magic, Dragon Ball Super
 See `docs/ARCHITECTURE.md` for layers, market-data rules, the sample-data policy and milestones.
 
 ## Current state
-- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, Collection Manager (folders, edit, filters, analytics), WTB lists with post generator (text + PNG export, `lib/posts`, `/api/posts/image`), WTS selling lists with device photos (`lib/user-data/selling.ts`, `lib/photos`), guest mode in localStorage (photos in IndexedDB)
+- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, Collection Manager (folders, edit, filters, analytics), WTB lists with post generator (text + PNG export, `lib/posts`, `/api/posts/image`), WTS selling lists with device photos and WTS posts (`lib/user-data/selling.ts`, `lib/photos`, `/lists/sell/[id]/post`), guest mode in localStorage (photos in IndexedDB)
 - Runs on **illustrative sample data** (`lib/data/seed`). Every sample value is flagged and labelled in the UI.
 - Supabase schema is proposed in `supabase/migrations/0001_initial_schema.sql` but not applied.
 
@@ -109,7 +109,7 @@ pnpm typecheck    # route types + tsc
 ---
 
 ## Roadmap
-See the milestone list in `docs/ARCHITECTURE.md`. Next up: WTS post generator (reuse `lib/posts` with seller photos).
+See the milestone list in `docs/ARCHITECTURE.md`. Milestone 4 is complete. Next up: milestone 5 (accounts and database), pending decisions on Supabase setup.
 
 ## How to work with me
 - Ask before adding new dependencies or changing the data model

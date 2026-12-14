@@ -163,7 +163,35 @@ function Footer({ options, total, generatedAt }: { options: PostOptions; total: 
   );
 }
 
-function CardArt({ item, images, w }: { item: PostItem; images: Map<string, string | null>; w: number }) {
+/** Card art with a "Reserved" banner when the WTS item is on hold. */
+function CardArt(props: { item: PostItem; images: Map<string, string | null>; w: number }) {
+  const { item, w } = props;
+  if (!item.reserved || w < 90) return <CardArtImage {...props} />;
+  return (
+    <div style={{ display: "flex", position: "relative" }}>
+      <CardArtImage {...props} />
+      <div
+        style={{
+          display: "flex",
+          position: "absolute",
+          top: Math.round(w * 0.06),
+          left: Math.round(w * 0.06),
+          padding: `${Math.round(w * 0.015)}px ${Math.round(w * 0.04)}px`,
+          borderRadius: 8,
+          backgroundColor: T.warnBg,
+          color: T.warnFg,
+          fontSize: Math.max(16, Math.round(w * 0.075)),
+          fontWeight: 700,
+          letterSpacing: 1,
+        }}
+      >
+        RESERVED
+      </div>
+    </div>
+  );
+}
+
+function CardArtImage({ item, images, w }: { item: PostItem; images: Map<string, string | null>; w: number }) {
   const h = Math.round(w * CARD_RATIO);
   const src = item.imageUrl ? images.get(item.imageUrl) : null;
   const radius = Math.max(6, Math.round(w * 0.045));
@@ -314,6 +342,21 @@ function ListRow({ item, options, images, rowH, w }: { item: PostItem; options: 
         <div style={{ ...oneLine, fontSize: Math.round(34 * s), fontWeight: 600 }}>{item.cardName}</div>
         <div style={{ ...oneLine, fontSize: Math.round(24 * s), color: T.muted }}>{details(item)}</div>
       </div>
+      {item.reserved && (
+        <div
+          style={{
+            display: "flex",
+            padding: "4px 12px",
+            borderRadius: 999,
+            backgroundColor: T.warnBg,
+            color: T.warnFg,
+            fontSize: Math.round(22 * s),
+            fontWeight: 700,
+          }}
+        >
+          Reserved
+        </div>
+      )}
       <QtyBadge qty={item.quantity} size={Math.round(26 * s)} />
       {(price.own || price.market) && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, maxWidth: 360 }}>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PurchasePostComposer } from "@/components/posts/post-composer";
+import { PurchasePostComposer } from "@/components/posts/purchase-post";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 

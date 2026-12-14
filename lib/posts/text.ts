@@ -27,7 +27,11 @@ export function priceParts(
   item: PostItem,
   opts: Pick<PostOptions, "kind" | "priceMode">,
 ): { own: string | null; market: string | null } {
-  const own = item.priceMyr !== null ? `${OWN_PRICE_LABEL[opts.kind]} ${money(item.priceMyr)}` : null;
+  const own =
+    item.priceMyr !== null
+      ? // WTS posts read "RM450 nego"; WTB keeps "Target" so buyers aren't mistaken for sellers.
+        `${opts.kind === "wtb" ? `${OWN_PRICE_LABEL.wtb} ` : ""}${money(item.priceMyr)}${item.negotiable ? " nego" : ""}`
+      : null;
   const openOffer = opts.kind === "wtb" ? "Open to offers" : "Price on request";
   const m = marketRef(item);
   switch (opts.priceMode) {
@@ -67,13 +71,15 @@ export function generatePostText(
 
   items.forEach((item, idx) => {
     const qty = item.quantity > 1 ? ` ×${item.quantity}` : "";
-    lines.push(`${idx + 1}. ${b(item.cardName)}${qty}`);
+    lines.push(`${idx + 1}. ${b(item.cardName)}${qty}${item.reserved ? " (Reserved)" : ""}`);
     const details = [`${item.setCode} ${item.number}`, item.language, item.condition];
     // Edition/finish matters for value, e.g. "1st Edition", "Parallel".
     if (item.variantExtra) details.push(item.variantExtra);
     lines.push(`   ${details.join(" · ")}`);
     const price = priceLine(item, opts);
     if (price) lines.push(`   ${price}`);
+    const note = item.note?.split("\n")[0].trim();
+    if (note) lines.push(`   ${note.length > 80 ? `${note.slice(0, 79)}…` : note}`);
   });
 
   if (items.length === 0) lines.push(i("(no cards yet)"));

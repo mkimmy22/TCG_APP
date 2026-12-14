@@ -14,7 +14,12 @@ export interface PostRequestItem {
   quantity: number;
   /** Target (WTB) or asking (WTS) price per copy. */
   priceMyr: number | null;
+  reserved?: boolean;
+  negotiable?: boolean;
 }
+
+const FLAG_RESERVED = 1;
+const FLAG_NEGOTIABLE = 2;
 
 export interface PostRequest {
   options: PostOptions;
@@ -31,7 +36,8 @@ type Wire = {
   p: PriceMode;
   ti: string;
   c: string;
-  i: [string, ConditionCode, number, number | null][];
+  /** [variantId, condition, qty, price, flags?] */
+  i: ([string, ConditionCode, number, number | null] | [string, ConditionCode, number, number | null, number])[];
 };
 
 function toBase64Url(s: string): string {
@@ -54,7 +60,10 @@ export function encodePostRequest(req: PostRequest): string {
     p: req.options.priceMode,
     ti: req.options.title.slice(0, MAX_TEXT),
     c: req.options.contact.slice(0, MAX_TEXT),
-    i: req.items.slice(0, MAX_POST_ITEMS).map((it) => [it.variantId, it.condition, it.quantity, it.priceMyr]),
+    i: req.items.slice(0, MAX_POST_ITEMS).map((it) => {
+      const flags = (it.reserved ? FLAG_RESERVED : 0) | (it.negotiable ? FLAG_NEGOTIABLE : 0);
+      return flags ? [it.variantId, it.condition, it.quantity, it.priceMyr, flags] : [it.variantId, it.condition, it.quantity, it.priceMyr];
+    }),
   };
   return toBase64Url(JSON.stringify(wire));
 }
@@ -80,13 +89,18 @@ export function decodePostRequest(encoded: string): PostRequest {
   if (!Array.isArray(wire.i) || wire.i.length > MAX_POST_ITEMS) fail("Invalid items");
 
   const items = (wire.i ?? []).map((row): PostRequestItem => {
-    if (!Array.isArray(row) || row.length !== 4) return fail("Invalid item");
+    if (!Array.isArray(row) || (row.length !== 4 && row.length !== 5)) return fail("Invalid item");
     const [variantId, condition, quantity, price] = row;
+    const flags = row.length === 5 ? row[4] : 0;
+    if (!Number.isInteger(flags) || flags < 0 || flags > 3) fail("Invalid flags");
     if (typeof variantId !== "string" || variantId.length > 200) fail("Invalid variant");
     if (!isCondition(condition)) fail("Invalid condition");
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) fail("Invalid quantity");
     if (price !== null && (typeof price !== "number" || !Number.isFinite(price) || price < 0)) fail("Invalid price");
-    return { variantId, condition, quantity, priceMyr: price };
+    const item: PostRequestItem = { variantId, condition, quantity, priceMyr: price };
+    if (flags & FLAG_RESERVED) item.reserved = true;
+    if (flags & FLAG_NEGOTIABLE) item.negotiable = true;
+    return item;
   });
 
   return {

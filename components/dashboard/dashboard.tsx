@@ -219,6 +219,9 @@ export function Dashboard({
         </div>
         <div className="min-w-0">
           {ready && <PriceChart points={history} label="Value of current holdings over time (estimates)" defaultDays={90} />}
+          <Link href={`/collection?view=analytics${franchise ? `&game=${franchise}` : ""}`} className="mt-3 inline-flex h-10 items-center text-sm font-medium text-accent hover:underline">
+            Collection analytics →
+          </Link>
         </div>
       </section>
 

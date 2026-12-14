@@ -43,14 +43,24 @@ function log(state: UserDataState, ctx: Ctx, type: ActivityType, cardId: string 
   return [{ id: ctx.newId(), type, at: ctx.now, cardId, message }, ...state.activity].slice(0, MAX_ACTIVITY);
 }
 
-export function addCollectionEntry(state: UserDataState, ctx: Ctx, ref: CardRef, input: CollectionInput, isDemo = false): UserDataState {
+/** Editable fields of an entry: the validated form input plus its folder. */
+export type CollectionPatch = Partial<CollectionInput> & { folderId?: string | null };
+
+export function addCollectionEntry(
+  state: UserDataState,
+  ctx: Ctx,
+  ref: CardRef,
+  input: CollectionInput,
+  isDemo = false,
+  folderId: string | null = null,
+): UserDataState {
   const entry: CollectionEntry = {
     id: ctx.newId(),
     cardId: ref.cardId,
     variantId: ref.variantId,
     franchiseId: ref.franchiseId,
     ...input,
-    folderId: null,
+    folderId: folderId && state.folders.some((f) => f.id === folderId) ? folderId : null,
     createdAt: ctx.now,
     updatedAt: ctx.now,
     ...(isDemo ? { isDemo: true } : {}),
@@ -62,9 +72,10 @@ export function addCollectionEntry(state: UserDataState, ctx: Ctx, ref: CardRef,
   };
 }
 
-export function updateCollectionEntry(state: UserDataState, ctx: Ctx, id: string, patch: Partial<CollectionInput>, cardName: string): UserDataState {
+export function updateCollectionEntry(state: UserDataState, ctx: Ctx, id: string, patch: CollectionPatch, cardName: string): UserDataState {
   const existing = state.collection.find((e) => e.id === id);
   if (!existing) return state;
+  if (patch.folderId && !state.folders.some((f) => f.id === patch.folderId)) patch = { ...patch, folderId: null };
   return {
     ...state,
     collection: state.collection.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: ctx.now } : e)),
@@ -79,6 +90,47 @@ export function removeCollectionEntry(state: UserDataState, ctx: Ctx, id: string
     ...state,
     collection: state.collection.filter((e) => e.id !== id),
     activity: log(state, ctx, "collection.remove", existing.cardId, `Removed ${cardName}`),
+  };
+}
+
+// ─── Folders ──────────────────────────────────────────────────────────────
+
+export const MAX_FOLDERS = 50;
+
+/** Case-insensitive duplicate check so "Binder" and "binder" can't coexist. */
+export function folderNameTaken(state: UserDataState, name: string, exceptId?: string): boolean {
+  const n = name.trim().toLowerCase();
+  return state.folders.some((f) => f.id !== exceptId && f.name.toLowerCase() === n);
+}
+
+export function createFolder(state: UserDataState, ctx: Ctx, name: string): { state: UserDataState; folderId: string | null } {
+  const trimmed = name.trim();
+  if (!trimmed || folderNameTaken(state, trimmed) || state.folders.length >= MAX_FOLDERS) return { state, folderId: null };
+  const folderId = ctx.newId();
+  return { folderId, state: { ...state, folders: [...state.folders, { id: folderId, name: trimmed, createdAt: ctx.now }] } };
+}
+
+export function renameFolder(state: UserDataState, id: string, name: string): UserDataState {
+  const trimmed = name.trim();
+  if (!trimmed || folderNameTaken(state, trimmed, id)) return state;
+  return { ...state, folders: state.folders.map((f) => (f.id === id ? { ...f, name: trimmed } : f)) };
+}
+
+/** Deleting a folder keeps its cards; they move back to "Unfiled". */
+export function deleteFolder(state: UserDataState, id: string): UserDataState {
+  return {
+    ...state,
+    folders: state.folders.filter((f) => f.id !== id),
+    collection: state.collection.map((e) => (e.folderId === id ? { ...e, folderId: null } : e)),
+  };
+}
+
+export function moveEntriesToFolder(state: UserDataState, ctx: Ctx, entryIds: string[], folderId: string | null): UserDataState {
+  if (folderId && !state.folders.some((f) => f.id === folderId)) return state;
+  const ids = new Set(entryIds);
+  return {
+    ...state,
+    collection: state.collection.map((e) => (ids.has(e.id) ? { ...e, folderId, updatedAt: ctx.now } : e)),
   };
 }
 

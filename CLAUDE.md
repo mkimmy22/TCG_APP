@@ -13,7 +13,7 @@ Games: Pokémon, One Piece, Gundam, Digimon, Yu-Gi-Oh!, Magic, Dragon Ball Super
 See `docs/ARCHITECTURE.md` for layers, market-data rules, the sample-data policy and milestones.
 
 ## Current state
-- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, first versions of Collection and WTB lists (guest mode, localStorage)
+- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, Collection Manager (folders, edit, filters, analytics), first version of WTB lists (guest mode, localStorage)
 - Runs on **illustrative sample data** (`lib/data/seed`). Every sample value is flagged and labelled in the UI.
 - Supabase schema is proposed in `supabase/migrations/0001_initial_schema.sql` but not applied.
 
@@ -107,7 +107,7 @@ pnpm typecheck    # route types + tsc
 ---
 
 ## Roadmap
-See the milestone list in `docs/ARCHITECTURE.md`. Next up: Collection Manager (folders, edit, analytics), then WTB/WTS lists with the post generator.
+See the milestone list in `docs/ARCHITECTURE.md`. Next up: WTB/WTS lists with the post generator and image export.
 
 ## How to work with me
 - Ask before adding new dependencies or changing the data model

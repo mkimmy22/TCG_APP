@@ -12,6 +12,9 @@ export interface CollectionTotals {
   /** Value − cost, only over entries that have BOTH a cost and an estimate. */
   unrealisedMyr: number;
   unrealisedPct: number | null;
+  /** Cost and value over only the entries that have both (the basis of gain/loss). */
+  comparableCostMyr: number;
+  comparableValueMyr: number;
   totalCards: number;
   uniqueCards: number;
   /** Copies with no market estimate (excluded from value). */
@@ -60,6 +63,8 @@ export function collectionTotals(
     investedMyr,
     unrealisedMyr,
     unrealisedPct: comparableCost > 0 ? (unrealisedMyr / comparableCost) * 100 : null,
+    comparableCostMyr: comparableCost,
+    comparableValueMyr: comparableValue,
     totalCards,
     uniqueCards: unique.size,
     unvaluedCards,

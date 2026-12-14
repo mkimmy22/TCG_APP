@@ -120,6 +120,13 @@ export function validatePurchaseEntryInput(raw: {
   };
 }
 
+export function validateFolderName(raw: string): string | null {
+  const name = raw.trim();
+  if (!name) return "Give the folder a name";
+  if (name.length > 40) return "Keep the name under 40 characters";
+  return null;
+}
+
 export function validateListName(raw: string): string | null {
   const name = raw.trim();
   if (!name) return "Give the list a name";

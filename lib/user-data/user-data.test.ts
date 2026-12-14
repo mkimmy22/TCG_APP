@@ -8,6 +8,8 @@ import {
   EMPTY_STATE,
   parsePersisted,
   removeCollectionEntry,
+  renamePurchaseList,
+  updatePurchaseListEntry,
   type CardRef,
   type Ctx,
 } from "./mutations";
@@ -72,6 +74,27 @@ describe("mutations", () => {
     // A different condition is a different line.
     s = addPurchaseListEntry(s, ctx, listId, ref, { ...entry, condition: "LP" });
     expect(s.purchaseListEntries).toHaveLength(2);
+  });
+
+  it("edits a list entry and merges into a twin when the condition collides", () => {
+    const { state, listId } = createPurchaseList(EMPTY_STATE, ctx, "Wishlist");
+    const entry = { quantity: 1, condition: "NM" as const, targetPriceMyr: 50, priority: "medium" as const };
+    let s = addPurchaseListEntry(state, ctx, listId, ref, entry);
+    s = addPurchaseListEntry(s, ctx, listId, ref, { ...entry, condition: "LP", quantity: 2 });
+    const nm = s.purchaseListEntries.find((e) => e.condition === "NM")!;
+
+    const edited = updatePurchaseListEntry(s, ctx, nm.id, { ...entry, targetPriceMyr: 80, priority: "high" });
+    expect(edited.purchaseListEntries.find((e) => e.id === nm.id)).toMatchObject({ targetPriceMyr: 80, priority: "high" });
+
+    const merged = updatePurchaseListEntry(s, ctx, nm.id, { ...entry, condition: "LP", quantity: 1 });
+    expect(merged.purchaseListEntries).toHaveLength(1);
+    expect(merged.purchaseListEntries[0]).toMatchObject({ id: nm.id, condition: "LP", quantity: 3 });
+  });
+
+  it("renames a list, ignoring blank names", () => {
+    const { state, listId } = createPurchaseList(EMPTY_STATE, ctx, "Old");
+    expect(renamePurchaseList(state, ctx, listId, "  New  ").purchaseLists[0].name).toBe("New");
+    expect(renamePurchaseList(state, ctx, listId, "  ").purchaseLists[0].name).toBe("Old");
   });
 
   it("clears only demo entries", () => {

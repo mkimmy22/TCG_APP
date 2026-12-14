@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { catalog, market } from "@/lib/data";
 import { isCondition } from "@/lib/catalog/reference";
 import { valuationKey } from "@/lib/user-data/valuation";
-import { toCardSlim, type CardSlim, type ConditionCode } from "@/types/catalog";
+import { toCardSlim, type CardSlim, type ConditionCode, type LanguageCode } from "@/types/catalog";
 import type { MarketSummary, PricePoint } from "@/types/market";
 
 export interface ValuationItem {
@@ -10,6 +10,7 @@ export interface ValuationItem {
   card: CardSlim;
   variantId: string;
   variantLabel: string;
+  language: LanguageCode;
   summary: MarketSummary;
 }
 
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
       card: toCardSlim(hit.card),
       variantId: k.variantId,
       variantLabel: hit.variant.label,
+      language: hit.variant.language,
       summary: await market.getSummary(k.variantId, k.condition),
     });
     if (historyDays > 0) {

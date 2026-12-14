@@ -86,3 +86,18 @@ export const TrendIcon = (p: IconProps) => (
 export const CheckIcon = (p: IconProps) => (
   <Icon {...p}><path d="m5 12 5 5 9-10" /></Icon>
 );
+export const CopyIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Icon>
+);
+export const DownloadIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></Icon>
+);
+export const ShareIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M12 15V4m-4 4 4-4 4 4M6 12v6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-6" /></Icon>
+);
+export const EditIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Zm9.5-13.5 4 4" /></Icon>
+);
+export const ImageIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></Icon>
+);

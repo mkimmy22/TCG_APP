@@ -94,7 +94,7 @@ No UI changes are needed: filters, chips and pages read franchises as data.
 1. **Foundation** (done): architecture, tokens, shell and navigation, schema proposal, repositories.
 2. **Market tracker** (first version done): search and filters, card detail, estimate rules, history chart, add-to-collection, WTB and alert actions.
 3. **Collection manager** (done, CSV import deferred): folders, edit/remove dialog, filters (game, folder, condition, for sale/trade, duplicates) and sorting, analytics (investment vs value, value over time, by game, by rarity, most valuable, duplicates, recently added). Logic in `lib/user-data/analytics.ts`.
-4. **WTB/WTS lists**: list editing, WTS from collection with photos, post text generator (Facebook and WhatsApp templates), PNG export and Web Share.
+4. **WTB/WTS lists** (WTB done, WTS next): list editing (rename, edit entries, priority order); post generator with Facebook/WhatsApp text and PNG images (Grid/List/Showcase × 1080² / 1080×1350 / 1080×1920, auto-paginated), download and Web Share. Pure logic in `lib/posts/`; images are rendered by `GET /api/posts/image` with `next/og` (no extra dependency). The browser sends only variant ids, quantities and the user's own prices; card names, art and market references are resolved on the server. Fonts: Geist (OFL) in `assets/fonts/`. Still to do: WTS lists built from the collection, with photos, publish/unpublish and mark sold.
 5. **Accounts and DB**: Supabase Auth, migrate guest data on sign-in, swap repositories.
 6. **Marketplace**: listings, browse and filter, seller profiles and ratings, contact, favourites.
 7. **Real data**: catalog imports, price feeds, scheduled summaries, FX job, alert delivery.

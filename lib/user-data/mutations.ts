@@ -180,6 +180,37 @@ export function addPurchaseListEntry(state: UserDataState, ctx: Ctx, listId: str
   };
 }
 
+export function renamePurchaseList(state: UserDataState, ctx: Ctx, listId: string, name: string): UserDataState {
+  const trimmed = name.trim();
+  if (!trimmed) return state;
+  return {
+    ...state,
+    purchaseLists: state.purchaseLists.map((l) => (l.id === listId ? { ...l, name: trimmed, updatedAt: ctx.now } : l)),
+  };
+}
+
+/**
+ * Edit a wanted card. If the new condition matches another entry for the same
+ * variant on the same list, the two are merged so the list stays unique.
+ */
+export function updatePurchaseListEntry(state: UserDataState, ctx: Ctx, entryId: string, input: PurchaseEntryInput): UserDataState {
+  const entry = state.purchaseListEntries.find((e) => e.id === entryId);
+  if (!entry) return state;
+  const twin = state.purchaseListEntries.find(
+    (e) => e.id !== entryId && e.listId === entry.listId && e.variantId === entry.variantId && e.condition === input.condition,
+  );
+  const entries = twin
+    ? state.purchaseListEntries
+        .filter((e) => e.id !== twin.id)
+        .map((e) => (e.id === entryId ? { ...e, ...input, quantity: input.quantity + twin.quantity } : e))
+    : state.purchaseListEntries.map((e) => (e.id === entryId ? { ...e, ...input } : e));
+  return {
+    ...state,
+    purchaseListEntries: entries,
+    purchaseLists: state.purchaseLists.map((l) => (l.id === entry.listId ? { ...l, updatedAt: ctx.now } : l)),
+  };
+}
+
 export function removePurchaseListEntry(state: UserDataState, entryId: string): UserDataState {
   return { ...state, purchaseListEntries: state.purchaseListEntries.filter((e) => e.id !== entryId) };
 }

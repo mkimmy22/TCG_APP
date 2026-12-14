@@ -1,37 +1,144 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Components use only these semantic tokens (via the Tailwind
+ * theme below), never raw hex values, so light/dark and future rebrands are
+ * a token change. Theme: system by default; `data-theme` on <html> overrides.
+ */
 :root {
-  --background: #f7f7f8;
-  --foreground: #16161a;
+  --canvas: #f6f5f2;
   --surface: #ffffff;
-  --muted: #5d5d66;
-  --border: #e2e2e6;
-  --accent: #d97706;
+  --surface-2: #f0eee9;
+  --line: #e4e1da;
+  --line-strong: #cdc9c0;
+  --fg: #17161b;
+  --fg-2: #46444d;
+  --muted: #6a6772;
+  --accent: #9a5b00;
+  --accent-solid: #e3a62b;
+  --on-accent: #1b1405;
+  --gain: #0c7a4a;
+  --loss: #c0352a;
+  --warn-bg: #fff3d1;
+  --warn-fg: #6e4600;
+  --info-bg: #e9eef9;
+  --info-fg: #23407a;
+  --focus: #2f6fdd;
+  --chart-line: #17161b;
+  --chart-fill: rgb(23 22 27 / 0.06);
+  --shadow-raised: 0 1px 2px rgb(23 22 27 / 0.06), 0 4px 16px rgb(23 22 27 / 0.06);
+  --shadow-overlay: 0 12px 40px rgb(23 22 27 / 0.18);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0d0d10;
-    --foreground: #ededf0;
-    --surface: #18181c;
-    --muted: #a0a0aa;
-    --border: #2a2a31;
-    --accent: #f59e0b;
+  :root:not([data-theme="light"]) {
+    --canvas: #0e0e11;
+    --surface: #17171b;
+    --surface-2: #1f1f25;
+    --line: #2a2a31;
+    --line-strong: #3b3b44;
+    --fg: #f3f2ef;
+    --fg-2: #c9c7cf;
+    --muted: #9d9ba6;
+    --accent: #f2bb4f;
+    --accent-solid: #f2bb4f;
+    --on-accent: #1b1405;
+    --gain: #3fd68e;
+    --loss: #ff6f62;
+    --warn-bg: #3a2b08;
+    --warn-fg: #f6d07c;
+    --info-bg: #17233b;
+    --info-fg: #a9c3f5;
+    --focus: #7aa7ff;
+    --chart-line: #f3f2ef;
+    --chart-fill: rgb(243 242 239 / 0.07);
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
   }
 }
 
+:root[data-theme="dark"] {
+  --canvas: #0e0e11;
+  --surface: #17171b;
+  --surface-2: #1f1f25;
+  --line: #2a2a31;
+  --line-strong: #3b3b44;
+  --fg: #f3f2ef;
+  --fg-2: #c9c7cf;
+  --muted: #9d9ba6;
+  --accent: #f2bb4f;
+  --accent-solid: #f2bb4f;
+  --on-accent: #1b1405;
+  --gain: #3fd68e;
+  --loss: #ff6f62;
+  --warn-bg: #3a2b08;
+  --warn-fg: #f6d07c;
+  --info-bg: #17233b;
+  --info-fg: #a9c3f5;
+  --focus: #7aa7ff;
+  --chart-line: #f3f2ef;
+  --chart-fill: rgb(243 242 239 / 0.07);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
   --color-muted: var(--muted);
-  --color-border: var(--border);
   --color-accent: var(--accent);
+  --color-accent-solid: var(--accent-solid);
+  --color-on-accent: var(--on-accent);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-fg: var(--warn-fg);
+  --color-info-bg: var(--info-bg);
+  --color-info-fg: var(--info-fg);
+  --color-focus: var(--focus);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--fg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

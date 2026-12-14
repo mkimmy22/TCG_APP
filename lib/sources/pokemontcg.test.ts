@@ -48,7 +48,7 @@ describe("parseSearchResponse", () => {
   it("normalizes a card", () => {
     expect(result.cards[0]).toEqual({
       id: "sv3pt5-6",
-      game: "pokemon",
+      franchiseId: "pokemon",
       name: "Charizard ex",
       number: "6",
       rarity: "Double Rare",

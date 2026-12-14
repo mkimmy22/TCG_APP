@@ -1,80 +1,54 @@
-# CLAUDE.md — TCG Price & WTB App
+# CLAUDE.md — Kad.my (Malaysia TCG Market & Collection Platform)
 
 ## What we're building
-A web app for trading card game (TCG) collectors to **search cards across multiple games, compare prices from multiple sources, and build a "Want To Buy" (WTB) list that exports as a clean, shareable graphic** for posting on Carousell, Facebook groups, Instagram, and WhatsApp.
+A mobile-first platform for Malaysian trading card collectors to:
+1. Track market prices (in RM) across TCGs
+2. Manage collections and see estimated value, cost basis and gain/loss
+3. Build purchase lists (WTB) and selling lists (WTS)
+4. Generate shareable WTB/WTS posts (text + image) for Facebook groups, WhatsApp, Instagram, Carousell
+5. Browse a local marketplace (listings + contact; no payments yet)
 
-Primary market: Malaysia (prices shown in MYR by default, with source currency visible).
+Games: Pokémon, One Piece, Gundam, Digimon, Yu-Gi-Oh!, Magic, Dragon Ball Super, and more later. Franchises are data, not code.
 
-### Supported games
-1. **Pokémon TCG** (English + Japanese): MVP
-2. **One Piece Card Game**: Phase 2
-3. **Gundam Card Game**: Phase 2
+See `docs/ARCHITECTURE.md` for layers, market-data rules, the sample-data policy and milestones.
 
-### Differentiator
-Most TCG apps stop at price lookup. Our core feature is the **WTB List → Graphic export**: a user adds cards they want, sees all source prices side by side, and exports a well-designed image they can post as a buying listing.
-
----
-
-## MVP scope (build this first, nothing more)
-- [ ] Card search (Pokémon only): by name, set, card number
-- [ ] Card detail page: image, set info, rarity, prices from each available source, last-updated time
-- [ ] WTB list: add/remove cards, set quantity, optional target price and condition per card
-- [ ] WTB graphic export: render the list as a PNG with 2–3 layout templates
-- [ ] Price cache refreshed on a schedule (not live per request)
-- [ ] Currency conversion to MYR
-
-**Out of scope for MVP:** user accounts (use local storage or anonymous session for the WTB list), collection tracking, price history charts, native mobile app, selling features.
-
----
+## Current state
+- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, first versions of Collection and WTB lists (guest mode, localStorage)
+- Runs on **illustrative sample data** (`lib/data/seed`). Every sample value is flagged and labelled in the UI.
+- Supabase schema is proposed in `supabase/migrations/0001_initial_schema.sql` but not applied.
 
 ## Tech stack
-- **Framework:** Next.js (App Router) + TypeScript (strict mode)
-- **Styling:** Tailwind CSS
-- **Database:** Supabase (Postgres) for cards, sets, cached prices
-- **Image export:** `satori` + `@resvg/resvg-js` (or `@vercel/og`) to render WTB templates server-side as PNG
-- **Scheduled jobs:** Supabase cron or Vercel Cron for price refresh
-- **Hosting:** Vercel
+- **Framework:** Next.js 16 (App Router) + TypeScript (strict). Read `node_modules/next/dist/docs/` before using Next APIs (see AGENTS.md).
+- **Styling:** Tailwind CSS 4 using the semantic tokens in `app/globals.css` (no raw hex in components)
+- **UI:** own primitives in `components/ui`; charts are hand-rolled SVG
+- **Database (planned):** Supabase Postgres + Auth + Storage
+- **Tests:** Vitest
 - **Package manager:** pnpm
-
----
 
 ## Architecture
 
 ```
-/app                 → Next.js routes (search, card/[id], wtb, api/*)
-/components          → UI components
-/components/wtb-templates → Graphic export layouts
-/lib/sources         → One adapter per price/data source
-/lib/currency        → FX conversion
-/lib/db              → Supabase client + queries
-/jobs                → Scheduled price-refresh scripts
-/types               → Shared types
+/app                  → routes (/, /explore, /cards/[id], /collection, /marketplace, /lists, /profile, /api/*)
+/components/ui        → design-system primitives
+/components/*         → feature components (cards, market, explore, dashboard, collection, lists, profile, shell)
+/lib/data             → CatalogRepository + MarketRepository interfaces, seed implementation, sample data
+/lib/market           → market data service (estimate rules, stats, series)
+/lib/currency         → FX conversion to MYR
+/lib/user-data        → guest-mode store, pure mutations, validation, valuation
+/lib/sources          → external catalog/price adapters
+/types                → domain types
+/supabase/migrations  → SQL schema
 ```
 
-### Source adapter pattern (important)
-Every data/price source lives in `/lib/sources/<source-name>.ts` and implements a shared interface:
+### Rules that matter
+- UI reads only through `lib/data` repository interfaces; never import seed data into pages.
+- A card has one identity; prices, collection entries and listings reference a **variant** (language/edition/finish) + condition.
+- Keep **asking**, **sold** and **estimate** prices separate. Market prices are separate from user asking prices.
+- Never present international prices converted to RM as Malaysian prices; label them "Intl ref".
+- Never fabricate live prices, sales or listings. Sample data must be flagged `isSample` and visibly labelled.
 
-```ts
-interface PriceSource {
-  id: string;                 // e.g. "tcgplayer", "yuyutei", "cardmarket"
-  games: Game[];              // which games it covers
-  currency: string;           // source currency, e.g. "USD", "JPY", "EUR"
-  fetchPrices(cards: CardRef[]): Promise<PriceQuote[]>;
-}
-```
-
-Adding a new source or game must not require touching UI code. The UI only reads normalized `PriceQuote` rows from the database.
-
-### Data model (starting point)
-- `games`: id, name
-- `sets`: id, game_id, name, code, language, release_date
-- `cards`: id, set_id, name, number, rarity, language, image_url, external_ids (jsonb)
-- `price_quotes`: id, card_id, source_id, price, currency, condition, url, fetched_at
-- `fx_rates`: currency, rate_to_myr, fetched_at
-
-WTB list is client-side for MVP (local storage), shaped so it can move to the DB later.
-
----
+### Source adapter pattern
+Every external data/price source lives in `/lib/sources/<source-name>.ts`, is used only by import jobs (never per user request), and has a fixture-based parsing test. Adding a source or game must not require UI changes.
 
 ## Data sources — rules and notes
 - **Pokémon card data:** pokemontcg.io API (includes some TCGplayer / Cardmarket pricing). Use this first.
@@ -89,23 +63,24 @@ WTB list is client-side for MVP (local storage), shaped so it can move to the DB
 
 ---
 
-## WTB graphic export — design requirements
-This is the showcase feature. Prioritize polish here.
+## WTB/WTS post generator — design requirements (milestone 4)
+A key differentiator. Prioritize polish here. Generate editable post text (Facebook/WhatsApp templates) and an image version.
 
 - **Output sizes:** 1080×1080 (Instagram/Carousell square), 1080×1350 (portrait post), 1080×1920 (story)
 - **Templates (start with 3):**
   1. *Grid*: card art in a grid, name + target price under each
   2. *List*: compact rows with thumbnail, name, set code, qty, price range across sources
   3. *Showcase*: 1–3 hero cards large, rest as a smaller list
-- **Content per card:** image, name, set code/number, language tag (EN/JP), quantity, price range or target price in MYR
-- **Header/footer:** "WTB" title, optional user contact handle, date generated, small app watermark
+- **Content per card:** image, name, set code/number, language tag (EN/JP), quantity, condition, target/asking price or market reference in RM (user chooses)
+- **Header/footer:** "WTB"/"WTS" title, franchise, estimated total, contact handle, date generated, small app watermark
 - Must stay legible when a list has 1 card or 20+ cards (auto-paginate into multiple images if needed)
-- Preview in-browser before export; download as PNG
+- Preview in-browser before export; copy text, download PNG, share via Web Share API where supported
 
 ---
 
 ## Design principles
-- Mobile-first: most users will search and share from their phone
+- Mobile-first: most users will search and share from their phone. Bottom tabs on mobile (Home, Explore, Collection, Market, My Lists); sidebar on desktop
+- Avoid generic SaaS-dashboard looks: no heavy gradients, glassmorphism or glows
 - Card art is the hero; keep chrome minimal
 - Prices must be scannable: clear source labels, MYR conversion shown, original currency on tap/hover
 - Dark mode supported from day one (card art pops on dark backgrounds)
@@ -125,16 +100,14 @@ This is the showcase feature. Prioritize polish here.
 pnpm dev          # run locally
 pnpm build        # production build
 pnpm test         # run tests
-pnpm refresh      # run price refresh job manually
+pnpm lint         # eslint
+pnpm typecheck    # route types + tsc
 ```
 
 ---
 
 ## Roadmap
-- **Phase 1 (MVP):** Pokémon search, card detail, prices, WTB list + graphic export
-- **Phase 2:** One Piece + Gundam, Yuyu-tei JP prices
-- **Phase 3:** User accounts, saved WTB lists, shareable WTB link (web page, not just image)
-- **Phase 4:** Price history charts, price alerts, collection tracking
+See the milestone list in `docs/ARCHITECTURE.md`. Next up: Collection Manager (folders, edit, analytics), then WTB/WTS lists with the post generator.
 
 ## How to work with me
 - Ask before adding new dependencies or changing the data model

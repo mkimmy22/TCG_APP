@@ -1,7 +1,12 @@
-import type { Card, CardSearchQuery, CardSearchResult } from "@/types/card";
+import type {
+  SourceCard,
+  SourceCardPage,
+  SourceCardQuery,
+} from "@/types/sources";
 
 /**
  * pokemontcg.io v2 adapter (card data only; English cards).
+ * Used by catalog import jobs, never by user requests directly.
  * Docs: https://docs.pokemontcg.io
  */
 
@@ -49,7 +54,7 @@ function sanitize(value: string): string {
  * ("char" finds "Charizard"); number matches exactly, ignoring any
  * "/total" suffix the user typed (e.g. "4/102" → "4").
  */
-export function buildQuery(query: CardSearchQuery): string {
+export function buildQuery(query: SourceCardQuery): string {
   const clauses: string[] = [];
 
   const name = sanitize(query.name ?? "");
@@ -68,10 +73,10 @@ export function buildQuery(query: CardSearchQuery): string {
   return clauses.join(" ");
 }
 
-export function parseCard(raw: PtcgCard): Card {
+export function parseCard(raw: PtcgCard): SourceCard {
   return {
     id: raw.id,
-    game: "pokemon",
+    franchiseId: "pokemon",
     name: raw.name,
     number: raw.number,
     rarity: raw.rarity ?? null,
@@ -90,7 +95,7 @@ export function parseCard(raw: PtcgCard): Card {
   };
 }
 
-export function parseSearchResponse(raw: PtcgCardsResponse): CardSearchResult {
+export function parseSearchResponse(raw: PtcgCardsResponse): SourceCardPage {
   return {
     cards: raw.data.map(parseCard),
     page: raw.page,
@@ -110,8 +115,8 @@ export class PokemonTcgError extends Error {
 }
 
 export async function searchCards(
-  query: CardSearchQuery,
-): Promise<CardSearchResult> {
+  query: SourceCardQuery,
+): Promise<SourceCardPage> {
   const q = buildQuery(query);
   const page = Math.max(1, Math.floor(query.page ?? 1));
   if (!q) return { cards: [], page, pageSize: PAGE_SIZE, totalCount: 0 };

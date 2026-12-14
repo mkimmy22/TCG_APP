@@ -1,0 +1,169 @@
+import type {
+  ActivityEvent,
+  ActivityType,
+  CollectionEntry,
+  Preferences,
+  PriceAlert,
+  PurchaseListEntry,
+  UserDataState,
+} from "@/types/user-data";
+import type { CollectionInput, PurchaseEntryInput } from "./validation";
+
+/**
+ * Pure state transitions for user data. The browser store and a future
+ * server API both apply these, so behaviour is tested once.
+ */
+
+export const EMPTY_STATE: UserDataState = {
+  version: 1,
+  folders: [],
+  collection: [],
+  purchaseLists: [],
+  purchaseListEntries: [],
+  alerts: [],
+  activity: [],
+  preferences: { theme: "system", contactHandle: "" },
+};
+
+const MAX_ACTIVITY = 50;
+
+export interface Ctx {
+  now: string;
+  newId: () => string;
+}
+
+export interface CardRef {
+  cardId: string;
+  variantId: string;
+  franchiseId: string;
+  cardName: string;
+}
+
+function log(state: UserDataState, ctx: Ctx, type: ActivityType, cardId: string | null, message: string): ActivityEvent[] {
+  return [{ id: ctx.newId(), type, at: ctx.now, cardId, message }, ...state.activity].slice(0, MAX_ACTIVITY);
+}
+
+export function addCollectionEntry(state: UserDataState, ctx: Ctx, ref: CardRef, input: CollectionInput, isDemo = false): UserDataState {
+  const entry: CollectionEntry = {
+    id: ctx.newId(),
+    cardId: ref.cardId,
+    variantId: ref.variantId,
+    franchiseId: ref.franchiseId,
+    ...input,
+    folderId: null,
+    createdAt: ctx.now,
+    updatedAt: ctx.now,
+    ...(isDemo ? { isDemo: true } : {}),
+  };
+  return {
+    ...state,
+    collection: [entry, ...state.collection],
+    activity: isDemo ? state.activity : log(state, ctx, "collection.add", ref.cardId, `Added ${input.quantity}× ${ref.cardName} (${input.condition})`),
+  };
+}
+
+export function updateCollectionEntry(state: UserDataState, ctx: Ctx, id: string, patch: Partial<CollectionInput>, cardName: string): UserDataState {
+  const existing = state.collection.find((e) => e.id === id);
+  if (!existing) return state;
+  return {
+    ...state,
+    collection: state.collection.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: ctx.now } : e)),
+    activity: log(state, ctx, "collection.update", existing.cardId, `Updated ${cardName}`),
+  };
+}
+
+export function removeCollectionEntry(state: UserDataState, ctx: Ctx, id: string, cardName: string): UserDataState {
+  const existing = state.collection.find((e) => e.id === id);
+  if (!existing) return state;
+  return {
+    ...state,
+    collection: state.collection.filter((e) => e.id !== id),
+    activity: log(state, ctx, "collection.remove", existing.cardId, `Removed ${cardName}`),
+  };
+}
+
+export function createPurchaseList(state: UserDataState, ctx: Ctx, name: string): { state: UserDataState; listId: string } {
+  const listId = ctx.newId();
+  return {
+    listId,
+    state: {
+      ...state,
+      purchaseLists: [...state.purchaseLists, { id: listId, name: name.trim(), createdAt: ctx.now, updatedAt: ctx.now }],
+      activity: log(state, ctx, "list.create", null, `Created purchase list “${name.trim()}”`),
+    },
+  };
+}
+
+export function deletePurchaseList(state: UserDataState, listId: string): UserDataState {
+  return {
+    ...state,
+    purchaseLists: state.purchaseLists.filter((l) => l.id !== listId),
+    purchaseListEntries: state.purchaseListEntries.filter((e) => e.listId !== listId),
+  };
+}
+
+/**
+ * Adds a card to a list. The same variant + condition already on that list
+ * is merged (quantities add up) rather than duplicated.
+ */
+export function addPurchaseListEntry(state: UserDataState, ctx: Ctx, listId: string, ref: CardRef, input: PurchaseEntryInput): UserDataState {
+  const list = state.purchaseLists.find((l) => l.id === listId);
+  if (!list) return state;
+  const dup = state.purchaseListEntries.find(
+    (e) => e.listId === listId && e.variantId === ref.variantId && e.condition === input.condition,
+  );
+  const entries: PurchaseListEntry[] = dup
+    ? state.purchaseListEntries.map((e) =>
+        e === dup ? { ...e, quantity: e.quantity + input.quantity, targetPriceMyr: input.targetPriceMyr ?? e.targetPriceMyr, priority: input.priority } : e,
+      )
+    : [
+        ...state.purchaseListEntries,
+        { id: ctx.newId(), listId, cardId: ref.cardId, variantId: ref.variantId, franchiseId: ref.franchiseId, createdAt: ctx.now, ...input },
+      ];
+  return {
+    ...state,
+    purchaseListEntries: entries,
+    purchaseLists: state.purchaseLists.map((l) => (l.id === listId ? { ...l, updatedAt: ctx.now } : l)),
+    activity: log(state, ctx, "list.add", ref.cardId, `Added ${input.quantity}× ${ref.cardName} to “${list.name}”`),
+  };
+}
+
+export function removePurchaseListEntry(state: UserDataState, entryId: string): UserDataState {
+  return { ...state, purchaseListEntries: state.purchaseListEntries.filter((e) => e.id !== entryId) };
+}
+
+export function addPriceAlert(state: UserDataState, ctx: Ctx, alert: Omit<PriceAlert, "id" | "createdAt">, cardName: string): UserDataState {
+  return {
+    ...state,
+    alerts: [...state.alerts, { ...alert, id: ctx.newId(), createdAt: ctx.now }],
+    activity: log(state, ctx, "alert.create", alert.cardId, `Alert: ${cardName} ${alert.direction} RM${alert.targetMyr}`),
+  };
+}
+
+export function removePriceAlert(state: UserDataState, id: string): UserDataState {
+  return { ...state, alerts: state.alerts.filter((a) => a.id !== id) };
+}
+
+export function setPreferences(state: UserDataState, patch: Partial<Preferences>): UserDataState {
+  return { ...state, preferences: { ...state.preferences, ...patch } };
+}
+
+export function clearDemoData(state: UserDataState): UserDataState {
+  return { ...state, collection: state.collection.filter((e) => !e.isDemo) };
+}
+
+/** Defensive parse of persisted JSON; unknown or corrupt data falls back to empty. */
+export function parsePersisted(raw: string | null): UserDataState {
+  if (!raw) return EMPTY_STATE;
+  try {
+    const data = JSON.parse(raw) as Partial<UserDataState>;
+    if (data.version !== 1) return EMPTY_STATE;
+    return {
+      ...EMPTY_STATE,
+      ...data,
+      preferences: { ...EMPTY_STATE.preferences, ...data.preferences },
+    } as UserDataState;
+  } catch {
+    return EMPTY_STATE;
+  }
+}

@@ -101,3 +101,6 @@ export const EditIcon = (p: IconProps) => (
 export const ImageIcon = (p: IconProps) => (
   <Icon {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></Icon>
 );
+export const CameraIcon = (p: IconProps) => (
+  <Icon {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></Icon>
+);

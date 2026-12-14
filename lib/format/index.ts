@@ -70,3 +70,8 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   }
   return "just now";
 }
+
+/** Case- and accent-insensitive form for client-side search ("Pokémon" ≈ "pokemon"). */
+export function normalizeSearch(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}

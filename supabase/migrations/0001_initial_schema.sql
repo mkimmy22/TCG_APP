@@ -228,11 +228,14 @@ create table marketplace_listings (
   variant_id          text not null references card_variants(id),
   condition           card_condition not null,
   quantity            integer not null check (quantity > 0),
-  asking_price_myr    numeric(12, 2) not null check (asking_price_myr >= 0),
-  description         text not null default '',
+  -- Drafts may have no price yet; publishing requires one (app-enforced).
+  asking_price_myr    numeric(12, 2) check (asking_price_myr > 0),
+  negotiable          boolean not null default false,
+  description         text not null default '' check (char_length(description) <= 500),
   status              listing_status not null default 'draft',
   published_at        timestamptz,
   sold_at             timestamptz,
+  sold_price_myr      numeric(12, 2) check (sold_price_myr >= 0),  -- private to the seller
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now()
 );
@@ -241,8 +244,14 @@ create index marketplace_listings_browse_idx on marketplace_listings (status, va
 create table listing_photos (
   id           uuid primary key default gen_random_uuid(),
   listing_id   uuid not null references marketplace_listings(id) on delete cascade,
-  storage_path text not null,                         -- Supabase Storage object
-  position     smallint not null default 0
+  storage_path text not null,                         -- Supabase Storage object (private bucket)
+  thumb_path   text not null,
+  width        integer not null check (width > 0),
+  height       integer not null check (height > 0),
+  bytes        integer not null check (bytes > 0),
+  position     smallint not null default 0 check (position between 0 and 7),
+  created_at   timestamptz not null default now(),
+  unique (listing_id, position)
 );
 
 create table seller_ratings (

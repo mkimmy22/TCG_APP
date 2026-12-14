@@ -20,6 +20,8 @@ export const EMPTY_STATE: UserDataState = {
   collection: [],
   purchaseLists: [],
   purchaseListEntries: [],
+  sellingLists: [],
+  sellingListEntries: [],
   alerts: [],
   activity: [],
   preferences: { theme: "system", contactHandle: "" },
@@ -39,7 +41,7 @@ export interface CardRef {
   cardName: string;
 }
 
-function log(state: UserDataState, ctx: Ctx, type: ActivityType, cardId: string | null, message: string): ActivityEvent[] {
+export function log(state: UserDataState, ctx: Ctx, type: ActivityType, cardId: string | null, message: string): ActivityEvent[] {
   return [{ id: ctx.newId(), type, at: ctx.now, cardId, message }, ...state.activity].slice(0, MAX_ACTIVITY);
 }
 
@@ -86,10 +88,22 @@ export function updateCollectionEntry(state: UserDataState, ctx: Ctx, id: string
 export function removeCollectionEntry(state: UserDataState, ctx: Ctx, id: string, cardName: string): UserDataState {
   const existing = state.collection.find((e) => e.id === id);
   if (!existing) return state;
-  return {
+  return unlinkListings({
     ...state,
     collection: state.collection.filter((e) => e.id !== id),
     activity: log(state, ctx, "collection.remove", existing.cardId, `Removed ${cardName}`),
+  });
+}
+
+/** Selling listings keep their card details but lose the link to deleted collection entries. */
+function unlinkListings(state: UserDataState): UserDataState {
+  const ids = new Set(state.collection.map((c) => c.id));
+  if (!state.sellingListEntries.some((e) => e.collectionEntryId && !ids.has(e.collectionEntryId))) return state;
+  return {
+    ...state,
+    sellingListEntries: state.sellingListEntries.map((e) =>
+      e.collectionEntryId && !ids.has(e.collectionEntryId) ? { ...e, collectionEntryId: null } : e,
+    ),
   };
 }
 
@@ -232,7 +246,7 @@ export function setPreferences(state: UserDataState, patch: Partial<Preferences>
 }
 
 export function clearDemoData(state: UserDataState): UserDataState {
-  return { ...state, collection: state.collection.filter((e) => !e.isDemo) };
+  return unlinkListings({ ...state, collection: state.collection.filter((e) => !e.isDemo) });
 }
 
 /** Defensive parse of persisted JSON; unknown or corrupt data falls back to empty. */

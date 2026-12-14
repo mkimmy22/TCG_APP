@@ -13,7 +13,7 @@ Games: Pokémon, One Piece, Gundam, Digimon, Yu-Gi-Oh!, Magic, Dragon Ball Super
 See `docs/ARCHITECTURE.md` for layers, market-data rules, the sample-data policy and milestones.
 
 ## Current state
-- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, Collection Manager (folders, edit, filters, analytics), WTB lists with post generator (text + PNG export, `lib/posts`, `/api/posts/image`), guest mode in localStorage
+- Done: foundation (tokens, shell, navigation), repositories, Explore, card detail, Home dashboard, Collection Manager (folders, edit, filters, analytics), WTB lists with post generator (text + PNG export, `lib/posts`, `/api/posts/image`), WTS selling lists with device photos (`lib/user-data/selling.ts`, `lib/photos`), guest mode in localStorage (photos in IndexedDB)
 - Runs on **illustrative sample data** (`lib/data/seed`). Every sample value is flagged and labelled in the UI.
 - Supabase schema is proposed in `supabase/migrations/0001_initial_schema.sql` but not applied.
 
@@ -34,7 +34,9 @@ See `docs/ARCHITECTURE.md` for layers, market-data rules, the sample-data policy
 /lib/data             → CatalogRepository + MarketRepository interfaces, seed implementation, sample data
 /lib/market           → market data service (estimate rules, stats, series)
 /lib/currency         → FX conversion to MYR
-/lib/user-data        → guest-mode store, pure mutations, validation, valuation
+/lib/user-data        → guest-mode store, pure mutations, validation, valuation, selling lists
+/lib/photos           → listing photo rules, browser processing, IndexedDB store
+/lib/posts            → WTB/WTS post text, pagination, image payload
 /lib/sources          → external catalog/price adapters
 /types                → domain types
 /supabase/migrations  → SQL schema
@@ -107,7 +109,7 @@ pnpm typecheck    # route types + tsc
 ---
 
 ## Roadmap
-See the milestone list in `docs/ARCHITECTURE.md`. Next up: WTS selling lists (photo storage approach to be decided).
+See the milestone list in `docs/ARCHITECTURE.md`. Next up: WTS post generator (reuse `lib/posts` with seller photos).
 
 ## How to work with me
 - Ask before adding new dependencies or changing the data model

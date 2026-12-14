@@ -2,7 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 import type { UserDataState } from "@/types/user-data";
+import { deletePhotos } from "@/lib/photos/store";
 import { EMPTY_STATE, parsePersisted, type Ctx } from "./mutations";
+import { referencedPhotoIds } from "./selling";
 
 /**
  * Browser-persisted user data (localStorage), exposed as an external store.
@@ -58,11 +60,18 @@ export function ctx(): Ctx {
 
 /** Apply a pure mutation and persist the result. */
 export function update(fn: (s: UserDataState) => UserDataState) {
-  const next = fn(getSnapshot());
-  if (next === state) return;
+  const prev = getSnapshot();
+  const next = fn(prev);
+  if (next === prev) return;
   state = next;
   persist(next);
   listeners.forEach((l) => l());
+  if (prev.sellingListEntries !== next.sellingListEntries) {
+    // Photos no longer referenced by any listing are deleted from the device.
+    const still = referencedPhotoIds(next);
+    const orphans = [...referencedPhotoIds(prev)].filter((id) => !still.has(id));
+    if (orphans.length > 0) void deletePhotos(orphans).catch(() => undefined);
+  }
 }
 
 /** User data, or null during server render / before hydration. */

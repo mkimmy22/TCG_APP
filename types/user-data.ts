@@ -54,6 +54,45 @@ export interface PurchaseListEntry {
   createdAt: string;
 }
 
+/** Mirrors the `listing_status` enum ("withdrawn" is a draft locally). */
+export type SellingStatus = "draft" | "published" | "reserved" | "sold";
+
+export interface SellingList {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * A card offered for sale. Created from a collection entry (copied card
+ * fields so it survives edits to the collection) and shaped like
+ * `marketplace_listings`. Photos live in IndexedDB and are referenced by id;
+ * array order is display order and the first photo is the cover.
+ */
+export interface SellingListEntry {
+  id: string;
+  listId: string;
+  collectionEntryId: string | null;
+  cardId: string;
+  variantId: string;
+  franchiseId: FranchiseId;
+  condition: ConditionCode;
+  quantity: number;
+  /** Per copy. Required before publishing. */
+  askingPriceMyr: number | null;
+  negotiable: boolean;
+  description: string;
+  photoIds: string[];
+  status: SellingStatus;
+  publishedAt: string | null;
+  soldAt: string | null;
+  /** Actual sale price per copy, recorded when marked sold. */
+  soldPriceMyr: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PriceAlert {
   id: string;
   cardId: string;
@@ -72,7 +111,10 @@ export type ActivityType =
   | "list.create"
   | "list.add"
   | "list.remove"
-  | "alert.create";
+  | "alert.create"
+  | "wts.add"
+  | "wts.publish"
+  | "wts.sold";
 
 export interface ActivityEvent {
   id: string;
@@ -93,6 +135,8 @@ export interface UserDataState {
   collection: CollectionEntry[];
   purchaseLists: PurchaseList[];
   purchaseListEntries: PurchaseListEntry[];
+  sellingLists: SellingList[];
+  sellingListEntries: SellingListEntry[];
   alerts: PriceAlert[];
   activity: ActivityEvent[];
   preferences: Preferences;

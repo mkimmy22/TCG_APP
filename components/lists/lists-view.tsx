@@ -17,8 +17,9 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { EditIcon, ImageIcon, ListIcon, PlusIcon, TagIcon, TrashIcon } from "@/components/ui/icons";
+import { EditIcon, ImageIcon, ListIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { EditListEntryForm } from "./edit-list-entry-form";
+import { SellingLists } from "./selling/selling-lists";
 import { buttonClass, inputClass, panelClass } from "@/components/ui/styles";
 
 type Tab = "wtb" | "wts";
@@ -48,23 +49,6 @@ export function ListsView() {
       </div>
       <div role="tabpanel">{tab === "wtb" ? <PurchaseLists /> : <SellingLists />}</div>
     </div>
-  );
-}
-
-function SellingLists() {
-  return (
-    <EmptyState
-      icon={<TagIcon />}
-      title="Selling lists are coming next"
-      actions={
-        <Link href="/collection" className={buttonClass("secondary")}>
-          Go to collection
-        </Link>
-      }
-    >
-      WTS lists will be built from cards in your collection, with your own photos, asking prices and a shareable post
-      generator. Mark cards as “Available for sale” now so they&apos;re ready.
-    </EmptyState>
   );
 }
 

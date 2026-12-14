@@ -141,3 +141,49 @@ export function validateAlertTarget(raw: string): number | string {
   if (p <= 0) return "Target must be above RM0";
   return p;
 }
+
+export interface SellingEntryInput {
+  quantity: number;
+  askingPriceMyr: number | null;
+  negotiable: boolean;
+  description: string;
+}
+
+export const MAX_DESCRIPTION = 500;
+
+/** `maxQuantity` = copies owned that aren't already listed elsewhere. */
+export function validateSellingEntryInput(
+  raw: { quantity: string; askingPriceMyr: string; negotiable: boolean; description: string },
+  maxQuantity: number | null,
+): ValidationResult<SellingEntryInput> {
+  const errors: Partial<Record<keyof SellingEntryInput, string>> = {};
+  const quantity = parseQuantity(raw.quantity);
+  if (typeof quantity === "string") errors.quantity = quantity;
+  else if (maxQuantity !== null && quantity > maxQuantity) {
+    errors.quantity = `You have ${maxQuantity} cop${maxQuantity === 1 ? "y" : "ies"} available to list`;
+  }
+  const price = parseOptionalPrice(raw.askingPriceMyr);
+  if (typeof price === "string") errors.askingPriceMyr = price;
+  else if (price === 0) errors.askingPriceMyr = "Enter a price above RM0, or leave it blank for now";
+  const description = raw.description.trim();
+  if (description.length > MAX_DESCRIPTION) errors.description = `Keep it under ${MAX_DESCRIPTION} characters`;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { quantity: quantity as number, askingPriceMyr: price as number | null, negotiable: raw.negotiable, description },
+  };
+}
+
+export function validateSoldInput(
+  raw: { quantity: string; soldPriceMyr: string },
+  maxQuantity: number,
+): ValidationResult<{ quantity: number; soldPriceMyr: number | null }> {
+  const errors: Partial<Record<"quantity" | "soldPriceMyr", string>> = {};
+  const quantity = parseQuantity(raw.quantity);
+  if (typeof quantity === "string") errors.quantity = quantity;
+  else if (quantity > maxQuantity) errors.quantity = `Only ${maxQuantity} listed`;
+  const price = parseOptionalPrice(raw.soldPriceMyr);
+  if (typeof price === "string") errors.soldPriceMyr = price;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { quantity: quantity as number, soldPriceMyr: price as number | null } };
+}
